@@ -28,6 +28,26 @@ require() {
 require xcodebuild
 require xcrun
 
+# ArchieCore .swift files are compiled into the Archie app target (same module).
+# Accidental `import ArchieCore` (valid for SPM Mac targets) breaks the iOS build.
+strip_archie_core_imports() {
+  local app_dir="${ARCHIE_ROOT}/Apps/Archie"
+  local f changed=0
+  shopt -s nullglob
+  for f in "${app_dir}"/*.swift; do
+    if grep -q '^import ArchieCore$' "${f}"; then
+      echo "fix: stripping import ArchieCore from Apps/Archie/$(basename "${f}")"
+      # macOS/BSD sed: in-place, no backup
+      sed -i '' '/^import ArchieCore$/d' "${f}"
+      changed=1
+    fi
+  done
+  shopt -u nullglob
+  if [[ "${changed}" -eq 1 ]]; then
+    echo "fix: ArchieCore is inlined in the app target — do not import it from Apps/Archie"
+  fi
+}
+
 pick_device() {
   if [[ -n "${ARCHIE_DEVICE:-}" ]]; then
     echo "${ARCHIE_DEVICE}"
@@ -73,6 +93,9 @@ DEVICE_NAME="${DEVICE_NAME:-${DEVICE_ID}}"
 
 echo "device: ${DEVICE_NAME} (${DEVICE_ID})"
 echo "team:   ${TEAM}"
+
+strip_archie_core_imports
+
 echo "building… (log: ${BUILD_LOG})"
 
 mkdir -p "${DERIVED}"
