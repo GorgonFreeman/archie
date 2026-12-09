@@ -257,7 +257,11 @@ final class ImportCoordinator: ObservableObject {
         scanScanned = 0
         scanTotal = 0
         scanIncompleteSkipped = 0
-        defer { isScanning = false }
+        UIApplication.shared.isIdleTimerDisabled = true
+        defer {
+            isScanning = false
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
 
         status = "Connecting to scan leftovers…"
         let client = TransferClient(pin: pin, deviceName: UIDevice.current.name)
