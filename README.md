@@ -42,14 +42,16 @@ Takes the same `.archie-archive.lock` as live settle. Uses each sidecar’s Phot
 
 ## iOS app
 
-From this repo (phone plugged in and unlocked):
+Needs `ideviceinstaller` (`brew install libimobiledevice ideviceinstaller`). Phone plugged in and trusted:
 
 ```bash
 pnpm redeploy
 ```
 
+Builds for `generic/platform=iOS`, then installs over lockdown (`installation_proxy`) — no Developer Disk Image, so it works when Xcode is older than the phone’s iOS. Auto-launch may still need a matching Xcode; open Archie on the phone if it does not appear.
+
 On build failure, the script prints the last lines of `/tmp/archie-dd/archie-build.log`. Override team/device with `ARCHIE_DEVELOPMENT_TEAM` / `ARCHIE_DEVICE`.
 
-Xcode works too: open `Apps/Archie.xcodeproj`, set your development team, Run on a device. Enter the PIN shown by the receiver.
+Xcode works too: open `Apps/Archie.xcodeproj`, set your development team, Run on a device (Run needs a DDI that supports the phone OS). Enter the PIN shown by the receiver.
 
 See `spec.md` and `spec_full.md` for the design.
