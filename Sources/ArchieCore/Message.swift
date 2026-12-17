@@ -28,7 +28,7 @@ public enum FrameType: UInt8, Sendable {
     case pong = 17
     /// Phone → Mac: request settled assetIds present in the archive (fast, no SHA verify).
     case settledIdsFetch = 18
-    /// Mac → Phone: `SettledIdsPayload`.
+    /// Mac → Phone: `SettledIdsPayload` (may stream; last frame has `finished` true).
     case settledIdsResult = 19
     /// Phone → Mac: start pushing a library inventory (`LibraryInventoryBeginPayload`).
     case libraryInventoryBegin = 20
@@ -198,9 +198,23 @@ public struct ProtectedSeenMarkPayload: Codable, Sendable {
 
 public struct SettledIdsPayload: Codable, Sendable {
     public var assetIds: [String]
+    /// Stream terminator for settled-id fetch. Omitted/legacy payloads count as finished.
+    public var finished: Bool
 
-    public init(assetIds: [String]) {
+    public init(assetIds: [String], finished: Bool = true) {
         self.assetIds = assetIds
+        self.finished = finished
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case assetIds
+        case finished
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        assetIds = try c.decode([String].self, forKey: .assetIds)
+        finished = try c.decodeIfPresent(Bool.self, forKey: .finished) ?? true
     }
 }
 

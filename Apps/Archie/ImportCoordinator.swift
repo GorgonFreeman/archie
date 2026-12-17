@@ -257,10 +257,8 @@ final class ImportCoordinator: ObservableObject {
         scanScanned = 0
         scanTotal = 0
         scanIncompleteSkipped = 0
-        UIApplication.shared.isIdleTimerDisabled = true
         defer {
             isScanning = false
-            UIApplication.shared.isIdleTimerDisabled = false
         }
 
         status = "Connecting to scan leftovers…"
@@ -311,7 +309,6 @@ final class ImportCoordinator: ObservableObject {
             pausedForBackground = false
             activeClient = nil
             settledOnMac = []
-            UIApplication.shared.isIdleTimerDisabled = false
             if keepRetry {
                 // Keep sessionPin + Reconnect so the user can start fresh.
                 needsReconnect = true
@@ -320,7 +317,6 @@ final class ImportCoordinator: ObservableObject {
                 sessionPin = ""
             }
         }
-        UIApplication.shared.isIdleTimerDisabled = true
         summary = ImportSummary()
         // Do not clear leftover queue — Scan leftovers is independent of Import.
 

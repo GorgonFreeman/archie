@@ -99,7 +99,7 @@ The UI reports running counts of imported, verified, deleted, retained (and why:
 
 ## Constraints and known limits
 
-- The app must stay in the foreground, with the screen kept awake (idle timer disabled), during transfer.
+- The idle timer stays disabled while Archie is in the foreground, so the screen stays awake. Import auto-pauses when the app backgrounds.
 - Developer-signed builds expire after 7 days (free account) and need re-installing from Xcode.
 - The Mac archive is not a backup. Back it up separately before the first deletion.
 - Photos privacy permission is required. The app should refuse to run import-and-delete without full access.

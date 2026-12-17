@@ -1,5 +1,6 @@
 import Photos
 import SwiftUI
+import UIKit
 
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
@@ -89,7 +90,7 @@ struct RootView: View {
                         )
                     }
 
-                    Text("Import copies to the Mac. Keep the app foregrounded — backgrounding pauses. If the link drops, use Reconnect. With Protect last 30 days on, recent assets stay on the phone (Import and Scan leftovers skip them for delete) until they age out. Scan leftovers verifies the archive and queues matching unprotected phone assets for Delete Verified.")
+                    Text("Import copies to the Mac. Keep the app foregrounded — the screen stays awake, and backgrounding pauses. If the link drops, use Reconnect. With Protect last 30 days on, recent assets stay on the phone (Import and Scan leftovers skip them for delete) until they age out. Scan leftovers verifies the archive and queues matching unprotected phone assets for Delete Verified.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -136,10 +137,19 @@ struct RootView: View {
                 _ = await PhotoAccess.request()
                 loadAlbums()
             }
+            .onAppear {
+                keepAwakeWhileForeground(scenePhase)
+            }
             .onChange(of: scenePhase) { phase in
+                keepAwakeWhileForeground(phase)
                 importer.handleScenePhase(phase)
             }
         }
+    }
+
+    /// Disable auto-lock while Archie is visible; restore it in the background.
+    private func keepAwakeWhileForeground(_ phase: ScenePhase) {
+        UIApplication.shared.isIdleTimerDisabled = phase != .background
     }
 
     private func loadAlbums() {

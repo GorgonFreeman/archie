@@ -284,15 +284,50 @@ final class SessionHandler {
 
     private func sendSettledIds() async throws {
         do {
-            var ids = ArchiveIndex.listPresentAssetIds(archiveRoot: archiveRoot)
-            if archiveRoot.standardizedFileURL != baseArchiveRoot.standardizedFileURL {
-                ids.formUnion(ArchiveIndex.listPresentAssetIds(archiveRoot: baseArchiveRoot))
+            fputs("settled ids: scanning archive…\n", stderr)
+            let deviceRoot = archiveRoot
+            let baseRoot = baseArchiveRoot
+            let scan = SettledIdsScan()
+            Task.detached(priority: .utility) {
+                var ids = ArchiveIndex.listPresentAssetIds(archiveRoot: deviceRoot)
+                if deviceRoot.standardizedFileURL != baseRoot.standardizedFileURL {
+                    ids.formUnion(ArchiveIndex.listPresentAssetIds(archiveRoot: baseRoot))
+                }
+                scan.store(ids)
+            }
+
+            // Keep the phone socket busy while sidecar listing runs (can take many seconds).
+            var ids: Set<String>?
+            while ids == nil {
+                try await io.sendJSON(
+                    type: .settledIdsResult,
+                    value: SettledIdsPayload(assetIds: [], finished: false)
+                )
+                ids = scan.load()
+                if ids == nil {
+                    try await Task.sleep(nanoseconds: 400_000_000)
+                }
+            }
+
+            let sorted = Array(ids ?? []).sorted()
+            let chunkSize = 500
+            var start = 0
+            while start < sorted.count {
+                let end = min(start + chunkSize, sorted.count)
+                try await io.sendJSON(
+                    type: .settledIdsResult,
+                    value: SettledIdsPayload(
+                        assetIds: Array(sorted[start..<end]),
+                        finished: false
+                    )
+                )
+                start = end
             }
             try await io.sendJSON(
                 type: .settledIdsResult,
-                value: SettledIdsPayload(assetIds: Array(ids).sorted())
+                value: SettledIdsPayload(assetIds: [], finished: true)
             )
-            fputs("settled ids: \(ids.count)\n", stderr)
+            fputs("settled ids: \(sorted.count)\n", stderr)
         } catch {
             try await io.sendJSON(
                 type: .fail,
@@ -453,5 +488,23 @@ final class SessionHandler {
             )
             fputs("settle fail \(error.localizedDescription)\n", stderr)
         }
+    }
+}
+
+/// Background sidecar scan result for settled-id streaming.
+private final class SettledIdsScan: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Set<String>?
+
+    func store(_ ids: Set<String>) {
+        lock.lock()
+        value = ids
+        lock.unlock()
+    }
+
+    func load() -> Set<String>? {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
     }
 }

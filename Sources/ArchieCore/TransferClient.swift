@@ -123,19 +123,24 @@ public final class TransferClient: @unchecked Sendable {
     }
 
     /// Settled archive assetIds (resources present on disk). Fast — no SHA verify.
+    /// Mac may stream heartbeats and 500-id chunks; a legacy single frame still works.
     public func fetchSettledIds() async throws -> Set<String> {
         guard let io else { throw TransferError.notConnected }
         try await io.send(type: .settledIdsFetch)
-        let (type, payload) = try await io.receive(timeoutNanoseconds: ArchieConstants.ioTimeoutNanoseconds)
-        switch type {
-        case .settledIdsResult:
-            let body = try MessageCodec.decode(SettledIdsPayload.self, from: payload)
-            return Set(body.assetIds)
-        case .fail:
-            let fail = try MessageCodec.decode(FailPayload.self, from: payload)
-            throw TransferError.rejected(fail.reason)
-        default:
-            throw TransferError.protocolError("expected SETTLED_IDS_RESULT")
+        var ids = Set<String>()
+        while true {
+            let (type, payload) = try await io.receive(timeoutNanoseconds: ArchieConstants.ioTimeoutNanoseconds)
+            switch type {
+            case .settledIdsResult:
+                let body = try MessageCodec.decode(SettledIdsPayload.self, from: payload)
+                ids.formUnion(body.assetIds)
+                if body.finished { return ids }
+            case .fail:
+                let fail = try MessageCodec.decode(FailPayload.self, from: payload)
+                throw TransferError.rejected(fail.reason)
+            default:
+                throw TransferError.protocolError("expected SETTLED_IDS_RESULT")
+            }
         }
     }
 
